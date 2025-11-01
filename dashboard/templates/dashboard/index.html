@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRIS Genomics - Admin Dashboard</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark gradient-nav">
+        <div class="container-fluid">
+            <div class="d-flex align-items-center">
+                <i class="fas fa-chart-line fa-2x mr-3"></i>
+                <div>
+                    <span class="navbar-brand mb-0 h1">CRIS Genomics Dashboard</span>
+                    <div class="navbar-subtitle">Admin Control Panel</div>
+                </div>
+            </div>
+            <div class="navbar-info">
+                <i class="fas fa-sync-alt fa-spin mr-2"></i>
+                <span>Updated: <span id="update-time"></span></span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <!-- Summary Cards Row -->
+        <div class="row mb-4">
+            <!-- Data Stored Card -->
+            <div class="col-md-3 mb-3">
+                <div class="stats-card card-blue">
+                    <div class="stats-icon">
+                        <i class="fas fa-database"></i>
+                    </div>
+                    <div class="stats-content">
+                        <div class="stats-value">{{ s3_stats_total.total_size_gb }} GB</div>
+                        <div class="stats-label">Data Stored</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Total Credentials Card -->
+            <div class="col-md-3 mb-3">
+                <div class="stats-card card-orange">
+                    <div class="stats-icon">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div class="stats-content">
+                        <div class="stats-value">{{ stats.total_credentials }}</div>
+                        <div class="stats-label">Total Credentials</div>
+                        <div class="stats-sub">{{ stats.active_credentials }} active</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Total Downloads Card -->
+            <div class="col-md-3 mb-3">
+                <div class="stats-card card-purple">
+                    <div class="stats-icon">
+                        <i class="fas fa-download"></i>
+                    </div>
+                    <div class="stats-content">
+                        <div class="stats-value">{{ stats.total_downloads }}</div>
+                        <div class="stats-label">Total Downloads</div>
+                        <div class="stats-sub">{{ stats.total_data_downloaded }} GB</div>
+                        <div class="stats-sub" style="margin-top: 2px;">${{ stats.download_cost }}</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Downloads Attempted Today Card -->
+            <div class="col-md-3 mb-3">
+                <div class="stats-card card-green">
+                    <div class="stats-icon">
+                        <i class="fas fa-calendar-day"></i>
+                    </div>
+                    <div class="stats-content">
+                        <div class="stats-value">{{ stats.downloads_today }}</div>
+                        <div class="stats-label">Downloads Attempted Today</div>
+                        <div class="stats-sub">{{ stats.successful_downloads_today }} successful</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Left Half: Download Logs Table -->
+            <div class="col-md-6 mb-4">
+                <div class="card shadow-card">
+                    <div class="card-header card-header-modern">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <i class="fas fa-list-alt mr-2"></i>
+                                <strong>Recent Download Logs</strong>
+                            </div>
+                            <span class="badge badge-light">{{ logs|length }} records</span>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-container-modern">
+                            <table class="table table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th><i class="fas fa-hashtag mr-1"></i>ID</th>
+                                        <th><i class="fas fa-key mr-1"></i>Credential ID</th>
+                                        <th><i class="fas fa-clock mr-1"></i>Time</th>
+                                        <th><i class="fas fa-weight mr-1"></i>Size</th>
+                                        <th><i class="fas fa-info-circle mr-1"></i>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for log in logs %}
+                                    <tr class="log-row {% if log.download_status == 'success' %}log-success{% else %}log-failed{% endif %}">
+                                        <td><span class="log-id">#{{ log.log_id }}</span></td>
+                                        <td><span class="log-user">#{{ log.credential_id }}</span></td>
+                                        <td><span class="log-time">{{ log.download_time }}</span></td>
+                                        <td><span class="log-size">{{ log.download_size }} GB</span></td>
+                                        <td>
+                                            {% if log.download_status == 'success' %}
+                                                <span class="badge badge-success-modern">
+                                                    <i class="fas fa-check-circle"></i> Success
+                                                </span>
+                                            {% else %}
+                                                <span class="badge badge-danger-modern">
+                                                    <i class="fas fa-times-circle"></i> Failed
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-5">
+                                            <i class="fas fa-inbox fa-3x mb-3"></i>
+                                            <div>No logs available</div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Half: Charts and Additional Stats -->
+            <div class="col-md-6 mb-4">
+                <div class="row">
+                    <!-- S3 Objects Card -->
+                    <div class="col-12 mb-3">
+                        <div class="card shadow-card">
+                            <div class="card-header card-header-modern bg-info-gradient">
+                                <i class="fas fa-cloud mr-2"></i>
+                                <strong>S3 Storage Statistics</strong>
+                            </div>
+                            <div class="card-body">
+                                <div class="row text-center">
+                                    <!-- Storage for methods/ -->
+                                    <div class="col-md-6 mb-3">
+                                        <div class="metric-item">
+                                            <div class="metric-icon blue-icon">
+                                                <i class="fas fa-hdd"></i>
+                                            </div>
+                                            <div class="metric-value">{{ s3_stats.total_size_gb }}</div>
+                                            <div class="metric-unit">GB</div>
+                                        </div>
+                                    </div>
+                                    <!-- Object Count for methods/ -->
+                                    <div class="col-md-6 mb-3">
+                                        <div class="metric-item">
+                                            <div class="metric-icon orange-icon">
+                                                <i class="fas fa-file"></i>
+                                            </div>
+                                            <div class="metric-value">{{ s3_stats.object_count }}</div>
+                                            <div class="metric-unit">Total Objects</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Monthly Download Charts -->
+                    <div class="col-12">
+                        <div class="card shadow-card">
+                            <div class="card-header card-header-modern bg-success-gradient">
+                                <i class="fas fa-chart-area mr-2"></i>
+                                <strong>Monthly Trends</strong>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <!-- Downloads Count Chart -->
+                                    <div class="col-md-6 mb-3">
+                                        <div class="chart-container" style="height: 300px;">
+                                            <div class="chart-header">
+                                                <i class="fas fa-download mr-2"></i>
+                                                Download Count by Month
+                                            </div>
+                                            <canvas id="monthlyCountChart"></canvas>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Data Downloaded Chart -->
+                                    <div class="col-md-6 mb-3">
+                                        <div class="chart-container" style="height: 300px;">
+                                            <div class="chart-header">
+                                                <i class="fas fa-database mr-2"></i>
+                                                Data Downloaded by Month (GB)
+                                            </div>
+                                            <canvas id="monthlyDataChart"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="dashboard-footer">
+        <div class="container-fluid text-center">
+            <span class="footer-text">
+                <i class="fas fa-microscope mr-2"></i>
+                CRIS Genomics Data Portal | Powered by Django & AWS
+            </span>
+        </div>
+    </footer>
+
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+    <script>
+        // Update time display
+        document.getElementById('update-time').textContent = new Date().toLocaleTimeString();
+        setInterval(function() {
+            document.getElementById('update-time').textContent = new Date().toLocaleTimeString();
+        }, 1000);
+        
+        // Monthly data
+        const monthlyData = {{ stats.monthly_downloads|safe }};
+        
+        // Format month labels as "Month, Year"
+        const formatMonthLabel = (monthStr) => {
+            const [year, month] = monthStr.split('-');
+            const date = new Date(year, month - 1);
+            return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        };
+        const reversedLabels = monthlyData.map(d => formatMonthLabel(d.month)).reverse();
+        
+        // Monthly download count chart
+        const countCtx = document.getElementById('monthlyCountChart').getContext('2d');
+        const countChart = new Chart(countCtx, {
+            type: 'bar',
+            data: {
+                labels: reversedLabels,
+                datasets: [{
+                    label: 'Downloads',
+                    data: monthlyData.map(d => d.download_count).reverse(),
+                    backgroundColor: 'rgba(54, 162, 235, 0.8)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 2,
+                    borderRadius: 8,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0,
+                            font: {
+                                family: "'Segoe UI', Roboto, sans-serif",
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            font: {
+                                family: "'Segoe UI', Roboto, sans-serif",
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Monthly data downloaded chart
+        const dataCtx = document.getElementById('monthlyDataChart').getContext('2d');
+        const dataChart = new Chart(dataCtx, {
+            type: 'bar',
+            data: {
+                labels: reversedLabels,
+                datasets: [{
+                    label: 'GB Downloaded',
+                    data: monthlyData.map(d => d.data_gb).reverse(),
+                    backgroundColor: 'rgba(255, 159, 64, 0.8)',
+                    borderColor: 'rgba(255, 159, 64, 1)',
+                    borderWidth: 2,
+                    borderRadius: 8,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 2,
+                            font: {
+                                family: "'Segoe UI', Roboto, sans-serif",
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            font: {
+                                family: "'Segoe UI', Roboto, sans-serif",
+                                size: 11
+                            }
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
