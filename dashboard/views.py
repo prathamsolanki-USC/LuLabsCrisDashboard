@@ -48,7 +48,6 @@ def get_download_logs(limit=100):
         cursor.execute(query, (limit,))
         logs = cursor.fetchall()
         
-        # Convert datetime objects to strings for JSON serialization
         for log in logs:
             if log['download_time']:
                 log['download_time'] = log['download_time'].strftime('%Y-%m-%d %H:%M:%S')
@@ -128,7 +127,6 @@ def get_statistics():
         """)
         monthly_data = cursor.fetchall()
         
-        # Convert Decimal to float for JSON serialization
         monthly_downloads = []
         for row in monthly_data:
             monthly_downloads.append({
@@ -322,15 +320,12 @@ def get_total_aws_cost():
         if 'ResultsByTime' in response and len(response['ResultsByTime']) > 0:
             cost_amount = response['ResultsByTime'][0]['Total']['UnblendedCost']['Amount']
             total_cost = float(cost_amount)
-            print(f"Successfully fetched AWS cost from Cost Explorer: ${total_cost}")
         
         return round(total_cost, 6)
     except Exception as e:
         print(f"Error fetching total AWS cost: {e}")
-        # Fallback to S3 cost estimate if Cost Explorer fails
         try:
             s3_stats = get_s3_statistics_total()
-            print(f"Fallback: Using S3 cost estimate: ${s3_stats['estimated_monthly_cost']}")
             return round(s3_stats['estimated_monthly_cost'], 6)
         except:
             return 0.0
@@ -365,15 +360,12 @@ def get_s3_cost_from_explorer():
         if 'ResultsByTime' in response and len(response['ResultsByTime']) > 0:
             cost_amount = response['ResultsByTime'][0]['Total']['UnblendedCost']['Amount']
             s3_cost = float(cost_amount)
-            print(f"Successfully fetched S3 cost from Cost Explorer: ${s3_cost}")
         
         return round(s3_cost, 6)
     except Exception as e:
         print(f"Error fetching S3 cost: {e}")
-        # Fallback to S3 cost estimate
         try:
             s3_stats = get_s3_statistics_total()
-            print(f"Fallback: Using S3 cost estimate: ${s3_stats['estimated_monthly_cost']}")
             return round(s3_stats['estimated_monthly_cost'], 6)
         except:
             return 0.0
@@ -432,7 +424,6 @@ def get_last_month_data():
         if 'ResultsByTime' in response and len(response['ResultsByTime']) > 0:
             cost_amount = response['ResultsByTime'][0]['Total']['UnblendedCost']['Amount']
             s3_cost = float(cost_amount)
-            print(f"Successfully fetched last month S3 cost from Cost Explorer: ${s3_cost}")
         
         return {
             'cost': round(s3_cost, 6)
@@ -452,13 +443,11 @@ def get_total_aws_cost_forecast():
         # Get current billing cycle-to-date cost
         current_cost = get_total_aws_cost()
         
-        # Simple forecast: extrapolate based on days elapsed in billing cycle
         if days_elapsed > 0:
             forecast = current_cost * (total_days / days_elapsed)
         else:
             forecast = 0.0
         
-        print(f"Total AWS cost forecast: ${forecast}")
         return round(forecast, 6)
     except Exception as e:
         print(f"Error forecasting total AWS cost: {e}")
@@ -473,13 +462,11 @@ def get_s3_cost_forecast():
         # Get current billing cycle-to-date S3 cost
         current_cost = get_s3_cost_from_explorer()
         
-        # Simple forecast: extrapolate based on days elapsed in billing cycle
         if days_elapsed > 0:
             forecast = current_cost * (total_days / days_elapsed)
         else:
             forecast = 0.0
         
-        print(f"S3 cost forecast: ${forecast}")
         return round(forecast, 6)
     except Exception as e:
         print(f"Error forecasting S3 cost: {e}")
@@ -487,29 +474,26 @@ def get_s3_cost_forecast():
 
 def dashboard_view(request):
     """Main dashboard view"""
-    # Get all data
     logs = get_download_logs(limit=100)
     stats = get_statistics()
-    s3_stats_total = get_s3_statistics_total()  # Total bucket stats for top metric
-    s3_stats = get_s3_statistics()  # methods/ stats for S3 Storage Statistics section
-    total_aws_cost = get_total_aws_cost()  # Total AWS cost for all services
-    s3_cost_actual = get_s3_cost_from_explorer()  # Actual S3 cost from Cost Explorer
-    last_month_data = get_last_month_data()  # Last month's S3 cost for comparison
-    
-    # Get forecasted costs
-    total_aws_cost_forecast = get_total_aws_cost_forecast()  # Forecasted total AWS cost
-    s3_cost_forecast = get_s3_cost_forecast()  # Forecasted S3 cost
+    s3_stats_total = get_s3_statistics_total()
+    s3_stats = get_s3_statistics()
+    total_aws_cost = get_total_aws_cost()
+    s3_cost_actual = get_s3_cost_from_explorer()
+    last_month_data = get_last_month_data()
+    total_aws_cost_forecast = get_total_aws_cost_forecast()
+    s3_cost_forecast = get_s3_cost_forecast()
     
     context = {
         'logs': logs,
         'stats': stats,
-        's3_stats_total': s3_stats_total,  # For top metric card
-        's3_stats': s3_stats,  # For S3 Storage Statistics section
-        'total_aws_cost': total_aws_cost,  # Total AWS cost for all services
-        's3_cost_actual': s3_cost_actual,  # Actual S3 cost from Cost Explorer
-        'last_month_data': last_month_data,  # Last month's data for comparison
-        'total_aws_cost_forecast': total_aws_cost_forecast,  # Forecasted total AWS cost
-        's3_cost_forecast': s3_cost_forecast,  # Forecasted S3 cost
+        's3_stats_total': s3_stats_total,
+        's3_stats': s3_stats,
+        'total_aws_cost': total_aws_cost,
+        's3_cost_actual': s3_cost_actual,
+        'last_month_data': last_month_data,
+        'total_aws_cost_forecast': total_aws_cost_forecast,
+        's3_cost_forecast': s3_cost_forecast,
         'stats_json': json.dumps(stats),
         's3_stats_json': json.dumps(s3_stats)
     }
